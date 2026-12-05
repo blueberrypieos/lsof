@@ -1,0 +1,58 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 The Blueberry Pie OS Authors
+
+ifneq ($(shell pwd -P | LC_ALL=C awk '!/^[A-Za-z0-9\/._+~-]+$$/ { bad = 1 } END { print ((bad || NR != 1) ? "bad" : "ok") }'),ok)
+$(error debian/rules: the path of the tree may have only letters, digits and /._+~-: $(CURDIR))
+endif
+ifneq ($(CURDIR),$(shell pwd -P))
+$(error debian/rules: make does not see the path of the tree as the shell does)
+endif
+ifneq ($(shell test -L debian -o -L debian/build -o -L debian/files.new && echo link; \
+	test -d debian/build && find debian/build -mindepth 1 -maxdepth 1 -type l; \
+	test -d debian/build/pie && find debian/build/pie -mindepth 1 -type l \( -xtype d -o \
+		\( ! -path debian/build/pie/bin/install_name_tool ! -path debian/build/pie/bin/otool \) \)),)
+$(error debian/rules: debian, debian/build or something rules.mk writes in it is a symlink)
+endif
+
+include /usr/share/pietoolchain/rules.mk
+
+SRC := $(W)/src
+export PIE_REPRO_SOURCE := $(SRC)
+
+TREE := $(SRC)/lsof
+DIALECT := dialects/darwin/libproc
+SOURCES := ddev.c dfile.c dmnt.c dproc.c dsock.c dstore.c dnetpolicy.c \
+	arg.c main.c misc.c node.c print.c proc.c store.c usage.c util.c \
+	$(addprefix lib/,ckkv.c cvfs.c dvch.c fino.c isfn.c lkud.c pdvn.c prfp.c ptti.c rdev.c \
+		regex.c rmnt.c rnam.c rnch.c rnmh.c snpf.c)
+OBJECTS := $(patsubst %.c,$(OBJ)/o/%.o,$(SOURCES))
+FLAGS := $(BASE_CFLAGS) -DHASIPv6 -DDARWINV=2100
+
+$(OBJ)/.prepared:
+	rm -rf $(SRC) && mkdir -p $(SRC) $(OBJ)
+	cd $(SRCROOT) && find . -mindepth 1 -maxdepth 1 ! -name debian ! -name .pc ! -name .git -exec cp -a -t $(SRC) -- {} +
+	cd $(SRC) && find . -type l -exec sh -c 's=$$(pwd -P); for l; do case "$$(realpath -m -- "$$l")" in "$$s"|"$$s"/*) ;; *) echo "debian/rules: $$l leads outside the copy" >&2; exit 1;; esac; done' sh {} +
+	cp $(TREE)/$(DIALECT)/*.[ch] $(TREE)/
+	touch $@
+
+$(TREE)/version.h: $(OBJ)/.prepared
+	printf '#define\tLSOF_BLDCMT\t""\n#define\tLSOF_CC\t\t""\n#define\tLSOF_CCV\t""\n' > $@
+	printf '#define\tLSOF_CCDATE\t""\n#define\tLSOF_CCFLAGS\t""\n#define\tLSOF_CINFO\t"libproc-based"\n' >> $@
+	printf '#define\tLSOF_HOST\t""\n#define\tLSOF_LDFLAGS\t""\n#define\tLSOF_LOGNAME\t""\n' >> $@
+	printf '#define\tLSOF_SYSINFO\t""\n#define\tLSOF_USER\t""\n' >> $@
+	sed '/VN/s/.ds VN \(.*\)/#define\tLSOF_VERSION\t"\1"/' < $(TREE)/version >> $@
+
+$(OBJ)/o/%.o: $(TREE)/version.h
+	@mkdir -p $(dir $@)
+	$(CC) $(FLAGS) -c $(TREE)/$*.c -o $@
+
+$(OBJ)/lsof: $(OBJECTS)
+	$(CC) $(BASE_LDFLAGS) $^ -o $@
+
+install: $(OBJ)/lsof
+	install -d $(ROOT)/usr/sbin $(ROOT)/usr/share/man/man8
+	install -m 755 $(OBJ)/lsof $(ROOT)/usr/sbin/lsof
+	install -m 644 $(TREE)/lsof.8 $(ROOT)/usr/share/man/man8/lsof.8
+
+.PHONY: install

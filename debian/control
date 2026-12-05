@@ -1,0 +1,18 @@
+Source: lsof
+Section: admin
+Priority: optional
+Maintainer: Maxwell <maxwell@blueberrypieos.com>
+Build-Depends: pietoolchain-host (>= 0.3.0), pietoolchain-sdk (>= 0.3.1)
+Standards-Version: 4.7.4
+Homepage: https://github.com/apple-oss-distributions/lsof
+Vcs-Git: https://github.com/blueberrypieos/lsof.git -b blueberry-pie-os/latest
+Vcs-Browser: https://github.com/blueberrypieos/lsof
+Rules-Requires-Root: no
+
+Package: lsof
+Architecture: darwin-arm64
+Priority: standard
+Depends: libsystem (>= 1356-3)
+Description: list open files
+ Display the files, sockets and other resources opened by processes,
+ using Darwin's libproc interfaces.

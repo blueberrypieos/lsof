@@ -1,0 +1,26 @@
+Description: Report the kernel ID check as disabled
+ The libproc dialect never compares the running kernel with the one lsof
+ was built for. Without this, lsof -h and lsof -v still say that the
+ kernel ID check is enabled.
+Author: The Blueberry Pie OS Authors
+Forwarded: not-needed
+Last-Update: 2026-11-27
+---
+--- a/lsof/dialects/darwin/libproc/machine.h
++++ b/lsof/dialects/darwin/libproc/machine.h
+@@ -32,6 +32,7 @@
+  *
+  * 4. This notice may not be removed or altered.
+  */
++/* Modified 2026-11-27: Removed HASKERNIDCK, which this dialect does not use (lsof licence clause 3). */
+ 
+ 
+ /*
+@@ -204,7 +205,6 @@
+  * the build to running kernel identity.
+  */
+ 
+-#define	HASKERNIDCK	1
+ 
+ 
+ /*
